@@ -1,0 +1,35 @@
+[project]
+name = "lcdshell"
+version = "0.1.0"
+description = "A small app shell for character LCDs: one active app, a nav stack, and a crash-to-home guardrail."
+readme = "README.md"
+requires-python = ">=3.10"
+# Deliberately empty: the core (router, Keymap, Scroller, the App contract) is
+# stdlib-only, so it imports and unit-tests on any machine. Hardware lives
+# behind the extras below.
+dependencies = []
+
+[project.optional-dependencies]
+# The HD44780 driver (lcdshell/drivers/hd44780.py). Pi-only -- both imports
+# raise on any other host, which is exactly why the driver is optional and the
+# rest of the library never imports it.
+rpi = [
+    "rpi-gpio>=0.7.1",
+    "rplcd>=1.4.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lcdshell"]
