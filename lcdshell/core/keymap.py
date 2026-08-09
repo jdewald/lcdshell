@@ -19,6 +19,7 @@ DEFAULT_SELECT = "#"
 DEFAULT_BACK = "*"
 DEFAULT_UP = "2"
 DEFAULT_DOWN = "8"
+DEFAULT_CLEAR = "*"
 
 
 @dataclass(frozen=True)
@@ -34,12 +35,17 @@ class Keymap:
     back: str = DEFAULT_BACK
     up: str = DEFAULT_UP
     down: str = DEFAULT_DOWN
+    # Entry screens (a PIN, an account number) need a third action: wipe the
+    # buffer. Scrolling screens ignore it. Defaults to the same label as `back`
+    # because on a bare DTMF pad "*" is conventionally both.
+    clear: str = DEFAULT_CLEAR
     # A device-wide "escape" (ccphone: the hangup key). Treated as back.
     exit_key: Optional[str] = None
     # Extra accepted aliases, so a soft-key device can also honor the DTMF
     # convention without the app writing set-union logic.
     also_select: frozenset[str] = field(default_factory=frozenset)
     also_back: frozenset[str] = field(default_factory=frozenset)
+    also_clear: frozenset[str] = field(default_factory=frozenset)
 
     def is_select(self, label: str) -> bool:
         return label == self.select or label in self.also_select
@@ -48,6 +54,9 @@ class Keymap:
         if label == self.back or label in self.also_back:
             return True
         return self.exit_key is not None and label == self.exit_key
+
+    def is_clear(self, label: str) -> bool:
+        return label == self.clear or label in self.also_clear
 
     def is_up(self, label: str) -> bool:
         return label == self.up

@@ -13,7 +13,7 @@ get back into the menu") the original hit on hardware.
 from __future__ import annotations
 
 import logging
-from typing import Callable, Optional, Sequence
+from typing import Callable, Optional
 
 from ..core.keymap import Keymap
 from ..core.scroll import ARROW_DOWN, ARROW_UP, Scroller

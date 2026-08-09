@@ -223,3 +223,83 @@ def test_live_list_handles_a_shrinking_row_count():
     app.n = 1              # rows vanish underneath the cursor
     app.tick()             # must not raise or render a stale index
     assert "row0" in display.last[0]
+
+
+# -- RecordApp (both lines are content) -----------------------------------
+
+def record(rows=None, **kw):
+    from lcdshell.apps import RecordApp
+
+    display = RecordingDisplay()
+    app = RecordApp(display, KM, rows if rows is not None else ROWS, **kw)
+    return app, display
+
+
+def test_record_puts_one_arrow_on_each_line():
+    """The layout that distinguishes RecordApp from MenuApp: no spare line for
+    soft-keys, so the arrows form a scrollbar down the right edge."""
+    app, display = record()
+    app.on_activate()
+    top, bottom = display.last
+    assert top.endswith(" "), "first row has nothing above"
+    assert bottom.endswith(ARROW_DOWN)
+    app.on_key("8")
+    top, bottom = display.last
+    assert top.endswith(ARROW_UP)
+    assert bottom.endswith(ARROW_DOWN)
+    app.on_key("8")
+    top, bottom = display.last
+    assert top.endswith(ARROW_UP)
+    assert bottom.endswith(" "), "last row has nothing below"
+
+
+def test_record_numbers_rows_by_default():
+    app, display = record()
+    app.on_activate()
+    assert display.last[0].startswith("1/3 R1")
+
+
+def test_record_numbering_can_be_turned_off():
+    from lcdshell.apps import RecordApp
+
+    class Unnumbered(RecordApp):
+        numbered = False
+
+    display = RecordingDisplay()
+    app = Unnumbered(display, KM, ROWS)
+    app.on_activate()
+    assert display.last[0].startswith("R1")
+
+
+def test_record_lines_fit_the_panel_exactly():
+    """Every line must be exactly `cols` wide: content padded, then the arrow."""
+    app, display = record([("N" * 40, "V" * 40)])
+    app.on_activate()
+    top, bottom = display.last
+    assert len(top) == 20
+    assert len(bottom) == 20
+
+
+def test_record_rows_recompute_while_the_screen_is_open():
+    from lcdshell.apps import RecordApp
+
+    class Live(RecordApp):
+        def __init__(self, display):
+            self.value = "DOWN"
+            super().__init__(display, KM, [("LINK", "DOWN")])
+
+        def rows(self):
+            return [("LINK", self.value)]
+
+    display = RecordingDisplay()
+    app = Live(display)
+    app.on_activate()
+    app.value = "UP"
+    app.tick()
+    assert display.last[1].startswith("UP")
+
+
+def test_record_tolerates_non_string_values():
+    app, display = record([("COUNT", 42)])
+    app.on_activate()
+    assert display.last[1].startswith("42")

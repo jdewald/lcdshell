@@ -145,13 +145,18 @@ class LcdPanel:
     """Draws the LCD in a bezel at a fixed position on a curses screen."""
 
     def __init__(self, stdscr, display: CaptureDisplay, *, row: int = 2, col: int = 4,
-                 cols: int = 20, rows: int = 2):
+                 cols: int = 20, rows: int = 2,
+                 sanitizer: Optional[Callable[[str, int], str]] = None):
         self.stdscr = stdscr
         self.display = display
         self.row = row
         self.col = col
         self.cols = cols
         self.rows = rows
+        # A device with its own CGRAM glyphs (a status indicator, a custom
+        # symbol) passes a sanitizer that knows their stand-ins; the default
+        # handles the arrows lcdshell itself defines.
+        self.sanitize = sanitizer or sanitize
 
     def safe_addstr(self, row: int, col: int, text: str, attr: int = 0) -> None:
         try:
@@ -167,7 +172,7 @@ class LcdPanel:
             self.safe_addstr(
                 self.row + 1 + i,
                 self.col,
-                "│  " + sanitize(line, self.cols) + "  │",
+                "│  " + self.sanitize(line, self.cols) + "  │",
                 curses.A_BOLD,
             )
         self.safe_addstr(self.row + 1 + len(lines), self.col, "└" + "─" * bezel_w + "┘")

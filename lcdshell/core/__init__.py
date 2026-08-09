@@ -2,6 +2,7 @@
 
 from .keymap import (
     DEFAULT_BACK,
+    DEFAULT_CLEAR,
     DEFAULT_DOWN,
     DEFAULT_SELECT,
     DEFAULT_UP,
@@ -19,6 +20,6 @@ from .scroll import (
 
 __all__ = [
     "App", "Display", "Shell", "DEFAULT_HOME",
-    "Keymap", "DEFAULT_SELECT", "DEFAULT_BACK", "DEFAULT_UP", "DEFAULT_DOWN",
+    "Keymap", "DEFAULT_SELECT", "DEFAULT_BACK", "DEFAULT_UP", "DEFAULT_DOWN", "DEFAULT_CLEAR",
     "Scroller", "ARROW_UP", "ARROW_DOWN", "ARROW_UP_BITMAP", "ARROW_DOWN_BITMAP",
 ]
