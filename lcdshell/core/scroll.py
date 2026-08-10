@@ -7,6 +7,10 @@ and 1) and reference them as `ARROW_UP` / `ARROW_DOWN`. Keeping the glyph
 bitmaps here -- a module with no RPi/RPLCD imports -- lets both the (Pi-only)
 display and the off-Pi apps/tests share the same character codes.
 
+CGRAM slots 0 and 1 are claimed here; slots 2-7 are free for a device to use
+for its own glyphs (a link indicator, a battery icon) -- pass them to the
+driver's `glyphs=` argument.
+
 `Scroller` is just index bookkeeping over `count` rows: which one is selected,
 whether there's more above/below (for the arrow indicators), and up/down moves
 that either wrap (menus) or clamp (a transaction log). It owns no items and
@@ -39,49 +43,6 @@ ARROW_DOWN_BITMAP = [
     0b00100,
     0b00000,
 ]
-
-# CGRAM slots 2/3: the SIP status indicator on the phone's top-right corner
-# (see phone.py's _top_line). Drawn as signal bars, read as a *level*, because
-# there are three states that matter and they form a natural ladder:
-#
-#   LINK_REGISTERED (full bars)  baresip up AND an account registered -- the
-#                                only state in which a call can be placed.
-#   LINK_UP         (one stub)   baresip reachable but no account registered:
-#                                it's running, the PBX isn't accepting us.
-#                                This is the state that used to look "fine".
-#   LINK_DOWN       ("!")        baresip itself unreachable.
-#   LINK_UNKNOWN    ("?")        connected but no reginfo answer yet.
-#
-# "!" and "?" come from the character ROM rather than burning CGRAM slots.
-LINK_REGISTERED = "\x02"
-LINK_UP = "\x03"
-LINK_DOWN = "!"
-LINK_UNKNOWN = "?"
-
-# Full ladder: three rising bars.
-LINK_REGISTERED_BITMAP = [
-    0b00000,
-    0b00001,
-    0b00001,
-    0b00101,
-    0b00101,
-    0b10101,
-    0b10101,
-    0b00000,
-]
-# Lowest bar only -- deliberately the *same* baseline as the full glyph so the
-# difference reads as signal level, not as a different symbol.
-LINK_UP_BITMAP = [
-    0b00000,
-    0b00000,
-    0b00000,
-    0b00000,
-    0b00000,
-    0b10000,
-    0b10000,
-    0b00000,
-]
-
 
 class Scroller:
     """Selected-index bookkeeping over `count` rows.
