@@ -15,44 +15,62 @@ what's on your bench, this is the part you'd otherwise write yourself.
 
 ## Why this exists
 
-<!-- Josh: your commentary goes here. Some prompts, delete what you don't want:
+For DefCon 34's (August 2026) ?Cube contest (the 3'x3' lit up puzzle cube), I had a mid-1980s (I'm not sure the exact year) ProTel hotel-style credit card accepting payphone. However... I was never able to get it to power back on on its own and I also wanted to be able to fully control it for the contenst.
 
-  - Where this came from: the DEF CON cube contest, the card payphone, the
-    Nortel shell with a Pi inside it.
-  - Why a framework fell out of it at all -- that the phone turned out to be
-    just one app on something more general.
-  - What you'd want someone to use it for.
--->
+And so, I ended up replacing the circuit board with a Raspberry Pi 4 (but tbh I'm nearly certain that a Pi Zero would have worked fine except for the lack of audio output on board) and attaching the LCD and keypad to the Pi's GPIO pins. I didn't end up re-using the credit card reader and instead attached a separate USB one (shame, shame).
 
-## On how this was built
+In any case, in order to do all the things I needed, I built up a sort of mini-OS/shell on top of RPLCD and `evdev` which became [ccphone](https://github.com/jdewald/ccphone). I sort of figured that the use case for a credit-card paypone was... pretty limited but I thought that the application shell might be of use to someone building something similar (though I suspect there are a ton of these). So that became this repo. 
 
-This library was extracted from a working device — [ccphone](https://github.com/jdewald/ccphone),
-a payphone built for a DEF CON contest — by an LLM (Claude) over a single
-directed session. The device's own code was also largely
-LLM-written, for the contest build.
 
-Worth saying plainly. Also worth recording which decisions were human, because
-they are the ones that set the library's shape:
+In the incredibly-unlikely scenario that you're also gutting an Nortel-style office phone (or building one), hopefully the `ccphone` is of some value to you. It can be used as both a SIP dialer or an actual payphone (the most unlikely aspect of all of this).
 
-<!-- Josh: edit or cut freely. -->
-
-- **The three-layer split** (shell / desk phone / payphone) followed from the
-  observation that the hardware is a re-gutted office phone, so a plain SIP
-  dialer is something people would want on its own. `CallPolicy` exists because
-  of that reframing.
-- **`RecordApp` is here rather than in the device.** The first attempt put the
-  two-line record layout in the phone as a "house style"; that was challenged,
-  and it didn't survive the challenge — it is the right layout for any two-line
-  panel showing records.
-- **GPIO is configurable** because the question got asked: the LCD pins were
-  hardcoded while the keypad's were already in config. Now neither is.
-
-Claims here were checked rather than asserted: the examples in the docs were
-executed, the diagrams parsed against mermaid's own grammar, and the built wheel
-installed into a clean virtualenv before any of it was called done.
 
 ---
 
+## What it gives you
+
+Most of this is the stuff you'd write yourself on the second screen, once you
+notice the first one wasn't enough.
+
+**Apps, not a state machine.** Screens are objects with `on_key`/`tick`; the
+shell runs exactly one at a time and routes input to it. Adding a screen is
+adding a class, not another branch in a growing `if`.
+
+**A navigation stack.** `switch_to()` remembers where you came from, `pop()`
+goes back — and the app you return to gets `on_resume`, not `on_activate`, so it
+repaints *keeping* its state. BACK out of a sub-screen lands on the menu with
+the cursor where you left it.
+
+**BACK is a first-class concept.** Every app base handles the back key, mapped
+through `Keymap` to whatever your hardware calls it — a soft key, `*`, or a
+device-wide escape like a phone's hangup button (`exit_key`).
+
+**Scrolling lists and menus, done.** `MenuApp` (wraps, launches other apps),
+`ListApp` (clamps), `RecordApp` (name/value rows where both lines are content),
+`LiveListApp` (rows recomputed each tick, for a screen watching live state).
+Up/down arrow indicators, the CGRAM glyphs for them, and paint-only-on-change
+all come with it.
+
+**It stays up.** An app that raises is logged and the shell falls back to home,
+so a broken sub-screen degrades to "that menu item does nothing" instead of a
+dead device on a wall. Switching to an app that isn't registered is a no-op, not
+a crash. The home app is the spine — the router never displaces it on its own.
+
+**No flicker.** Screens are repainted in place, padded, never blanked — a
+`clear()` on a slow bus is visible as a flash on every keystroke. The one clear
+that does happen is at app transitions, and the bases know to drop their paint
+cache so the incoming screen actually redraws.
+
+**It runs without hardware.** The core is stdlib-only, so the router and your
+apps import and unit-test on a laptop. `RecordingDisplay` captures frames for
+assertions, and `python -m lcdshell.simulator` draws the panel in a curses
+window so you can feel the UX before soldering anything.
+
+**One thread owns the GPIO.** Keypad scan and display writes happen on the loop
+thread; blocking inputs (evdev, a socket) run behind `InputHub` and arrive as
+queued events. That rule is why there isn't a lock anywhere in the library.
+
+---
 ## Usage
 
 ```python
@@ -135,17 +153,6 @@ what makes BACK out of a sub-screen land on the menu with the cursor where you
 left it, instead of jumping to the top. See
 [docs/writing-an-app.md](docs/writing-an-app.md).
 
-## Guardrails
-
-These exist because a device on a wall has nobody to restart it:
-
-- An app that raises out of any hook is logged, and the router falls back to the
-  home app — so a broken sub-screen degrades to "that menu item does nothing,"
-  never to a dead device.
-- `switch_to()` naming an app that isn't registered logs and does nothing,
-  leaving the screen untouched.
-- The home app is never displaced by the router's own logic. It's the spine.
-
 ## Wiring
 
 Every pin is yours to supply — the library ships defaults so the examples run,
@@ -172,15 +179,6 @@ Two things that aren't pins but bite anyway:
 aliases two lines together and makes those keys indistinguishable — a miserable
 fault to chase on a bench, so it fails loudly at construction instead.
 
-## Threading
-
-All GPIO — keypad scan and display writes — happens on the single thread running
-`Shell.run()`. That's why no lock is needed anywhere in this library.
-
-Inputs that *block* (an evdev read, a socket) run on their own thread via
-`InputHub`, which hands events to the main loop through a queue. An `InputHub`
-producer must not touch GPIO.
-
 ## Install
 
 ```sh
@@ -200,9 +198,9 @@ in `lcdshell.hal` captures what was painted so tests can assert on the screen.
 
 ## Built with it
 
-[ccphone](https://github.com/jdewald/ccphone) — a Nortel-style desk phone with a
-Raspberry Pi where its guts used to be: SIP dialer, service menu, diagnostics,
-call log. The phone is just one app.
+[ccphone](https://github.com/jdewald/ccphone) — a mid-1980s ProTel payphone with
+a Raspberry Pi where its circuit board used to be: SIP dialer, service menu,
+diagnostics, call log. The phone is just one app.
 
 ## Contributing
 
