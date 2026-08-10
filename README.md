@@ -63,8 +63,8 @@ a crash. The home app is the spine — the router never displaces it on its own.
 that does happen is at app transitions, and the bases know to drop their paint
 cache so the incoming screen actually redraws.
 
-**It runs without hardware.** The core is stdlib-only, so the router and your
-apps import and unit-test on a laptop. `RecordingDisplay` captures frames for
+**It runs without hardware.** Nothing but the panel driver needs a hardware
+library, so the router and your apps import and unit-test on a laptop. `RecordingDisplay` captures frames for
 assertions, and `python -m lcdshell.simulator` draws the panel in a curses
 window so you can feel the UX before soldering anything.
 
@@ -194,9 +194,28 @@ Not on PyPI yet — until it is:
 pip install git+https://github.com/jdewald/lcdshell
 ```
 
-The core has no dependencies and imports on any machine — that's deliberate, and
-it's what lets the router and your apps be unit-tested off-device. `RecordingDisplay`
-in `lcdshell.hal` captures what was painted so tests can assert on the screen.
+### What depends on what
+
+`pip install lcdshell` pulls **nothing** — the shell, `Keymap`, `Scroller`, the
+app bases and the simulator are stdlib-only. That's deliberate: it's what lets
+the router and your apps be unit-tested on a laptop.
+
+The hardware libraries live behind the `rpi` extra, and only two modules want
+them:
+
+| Module | Needs | When |
+|---|---|---|
+| `lcdshell.drivers.hd44780` | `RPLCD`, `RPi.GPIO` | at import — this is the actual panel driver |
+| `lcdshell.hal.keypad` | `RPi.GPIO` | only if you construct `Keypad()` without passing `gpio=` |
+
+`Keypad` imports its GPIO lazily, so the class imports and its scan/debounce
+logic tests fine anywhere — inject a fake `gpio=` and it runs on any machine.
+The driver is stricter, because there's nothing useful it can do without a
+panel; importing it off-Pi raises with a message telling you to install the
+extra.
+
+`RecordingDisplay` in `lcdshell.hal` captures what was painted, so tests can
+assert on the screen with no hardware at all.
 
 ## Built with it
 

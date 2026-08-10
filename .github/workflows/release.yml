@@ -1,0 +1,116 @@
+name: release
+
+# Fires when you push a version tag:
+#
+#     git tag -a v0.1.0 -m "First release"
+#     git push origin v0.1.0
+#
+# Builds the wheel and sdist, checks the tag matches the version in the code,
+# installs the built wheel into a clean environment to prove it works, and
+# attaches both artifacts to a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+  # Lets you rehearse the whole thing (minus publishing) from the Actions tab.
+  workflow_dispatch:
+
+permissions:
+  contents: write        # needed to create the Release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tooling
+        run: python -m pip install --upgrade pip build twine
+
+      - name: Tests must pass before anything is built
+        run: |
+          pip install -e . pytest
+          pytest -q
+
+      - name: Build wheel + sdist
+        run: python -m build
+
+      - name: Tag must match the version in the code
+        # Catches the classic mistake: tagging v0.2.0 without bumping
+        # lcdshell/__init__.py, which ships a wheel that disagrees with its tag.
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(ls dist/*.whl | sed -E 's/.*lcdshell-([^-]+)-py3.*/\1/')
+          echo "tag=$TAG  package=$PKG"
+          test "$TAG" = "$PKG" || { echo "::error::tag $TAG != package version $PKG"; exit 1; }
+
+      - name: Check the metadata renders on PyPI
+        run: twine check dist/*
+
+      - name: Install the built wheel in a clean venv and use it
+        # The artifact people download is the thing that gets tested here --
+        # not the source tree it came from.
+        run: |
+          python -m venv /tmp/fresh
+          /tmp/fresh/bin/pip install --quiet dist/*.whl
+          /tmp/fresh/bin/python -c "
+          from lcdshell import Shell, Keymap
+          from lcdshell.apps import MenuApp, MenuItem
+          from lcdshell.hal import RecordingDisplay
+          import lcdshell
+          d = RecordingDisplay()
+          km = Keymap(select='A', back='C', up='2', down='8')
+          m = MenuApp(d, km, [MenuItem('ONE', 'a'), MenuItem('TWO', 'b')])
+          Shell(d, {'home': m}, home='home')
+          m.on_activate(); m.on_key('8')
+          assert 'TWO' in d.last[0], d.last
+          print('lcdshell', lcdshell.__version__, 'installs and runs from the wheel')
+          "
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          body: |
+            ```sh
+            pip install git+https://github.com/${{ github.repository }}@${{ github.ref_name }}
+            ```
+
+            Or download the wheel below and `pip install` it.
+
+            See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md) for what changed.
+
+  # ---------------------------------------------------------------------------
+  # PyPI publishing. Deliberately left off: putting the name on PyPI claims it
+  # permanently and a published version can only be yanked, never removed. Turn
+  # this on when someone actually wants `pip install lcdshell`.
+  #
+  # To enable:
+  #   1. Create the project on PyPI and add a Trusted Publisher for this repo
+  #      (PyPI -> your project -> Publishing). No API token needed.
+  #   2. Uncomment the job below.
+  # ---------------------------------------------------------------------------
+  #
+  # publish:
+  #   needs: build
+  #   runs-on: ubuntu-latest
+  #   if: startsWith(github.ref, 'refs/tags/')
+  #   environment: pypi
+  #   permissions:
+  #     id-token: write        # Trusted Publishing uses OIDC, not a stored token
+  #   steps:
+  #     - uses: actions/download-artifact@v4
+  #       with:
+  #         name: dist
+  #         path: dist/
+  #     - uses: pypa/gh-action-pypi-publish@release/v1
