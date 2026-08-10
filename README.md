@@ -223,6 +223,10 @@ assert on the screen with no hardware at all.
 a Raspberry Pi where its circuit board used to be: SIP dialer, service menu,
 diagnostics, call log. The phone is just one app.
 
+<a href="https://github.com/jdewald/ccphone"><img src="https://raw.githubusercontent.com/jdewald/ccphone/main/images/service-menu.jpg" alt="A 20x2 LCD in a payphone showing a scrollable menu with OK/CLR/BACK soft-key labels" width="460"></a>
+
+*`MenuApp` on the panel it was written for.*
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The short version: `pip install -e .
