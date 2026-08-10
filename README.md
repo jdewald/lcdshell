@@ -53,6 +53,8 @@ installed into a clean virtualenv before any of it was called done.
 
 ---
 
+## Usage
+
 ```python
 from lcdshell import Shell, Keymap
 from lcdshell.apps import MenuApp, MenuItem
