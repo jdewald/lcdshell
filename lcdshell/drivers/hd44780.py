@@ -8,8 +8,17 @@ off-device.
 
 import time
 
-from RPLCD import CharLCD
-from RPi import GPIO
+try:
+    from RPLCD import CharLCD
+    from RPi import GPIO
+except ModuleNotFoundError as exc:  # pragma: no cover - depends on the host
+    raise ModuleNotFoundError(
+        f"lcdshell's HD44780 driver needs {exc.name!r}, which ships with the "
+        "'rpi' extra and only installs on a Raspberry Pi:\n"
+        "    pip install 'lcdshell[rpi]'\n"
+        "Off-device, use lcdshell.hal.NullDisplay or the curses simulator "
+        "(python -m lcdshell.simulator) instead."
+    ) from exc
 
 from ..core.scroll import (
     ARROW_DOWN_BITMAP,

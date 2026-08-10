@@ -1,5 +1,9 @@
 # lcdshell
 
+[![tests](https://github.com/jdewald/lcdshell/actions/workflows/test.yml/badge.svg)](https://github.com/jdewald/lcdshell/actions/workflows/test.yml)
+[![python](https://img.shields.io/badge/python-3.10%2B-blue)](https://pypi.org/project/lcdshell/)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 An app shell for character LCDs. One active app at a time, a nav stack so BACK
 returns you where you were, and a guardrail that keeps a crashing app from
 taking the device with it.
@@ -27,13 +31,13 @@ shell.run()
 ## Try it without hardware
 
 ```sh
-python -m lcdshell.simulator
+python -m lcdshell.simulator     # or: lcdshell-sim
 ```
 
 A curses window draws the panel in a bezel and maps your keyboard to the
-keypad, so you can feel a two-line UX before wiring anything. The demo is three
-small apps — a home screen, a menu, a counter, a scrolling list — and it's also
-the shortest complete example of the API (`lcdshell/simulator/demo.py`).
+keypad, so you can feel a two-line UX before wiring anything. The demo is four
+small apps — a home screen, a menu, a counter and a scrolling list — and it's
+also the shortest complete example of the API (`lcdshell/simulator/demo.py`).
 
 ## The pieces
 
@@ -104,8 +108,14 @@ producer must not touch GPIO.
 ## Install
 
 ```sh
-pip install lcdshell           # core: stdlib only, runs anywhere
-pip install lcdshell[rpi]      # + the HD44780 driver (Raspberry Pi)
+pip install lcdshell             # core: stdlib only, runs anywhere
+pip install 'lcdshell[rpi]'      # + the HD44780 driver (Raspberry Pi)
+```
+
+Not on PyPI yet — until it is:
+
+```sh
+pip install git+https://github.com/jdewald/lcdshell
 ```
 
 The core has no dependencies and imports on any machine — that's deliberate, and
@@ -118,6 +128,12 @@ in `lcdshell.hal` captures what was painted so tests can assert on the screen.
 Raspberry Pi where its guts used to be: SIP dialer, service menu, diagnostics,
 call log. The phone is just one app.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). The short version: `pip install -e .
+pytest`, no hardware required — and the test for whether something belongs here
+is "would a thermostat with a 20x2 panel want this?"
+
 ## License
 
-MIT
+[MIT](LICENSE)
