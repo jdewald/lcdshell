@@ -11,6 +11,48 @@ taking the device with it.
 Built for a 20x2 HD44780 on a Raspberry Pi, driven by a matrix keypad. If that's
 what's on your bench, this is the part you'd otherwise write yourself.
 
+---
+
+## Why this exists
+
+<!-- Josh: your commentary goes here. Some prompts, delete what you don't want:
+
+  - Where this came from: the DEF CON cube contest, the card payphone, the
+    Nortel shell with a Pi inside it.
+  - Why a framework fell out of it at all -- that the phone turned out to be
+    just one app on something more general.
+  - What you'd want someone to use it for.
+-->
+
+## On how this was built
+
+This library was extracted from a working device — [ccphone](https://github.com/jdewald/ccphone),
+a payphone built for a DEF CON contest — by an LLM (Claude) over a single
+directed session. The device's own code was also largely
+LLM-written, for the contest build.
+
+Worth saying plainly. Also worth recording which decisions were human, because
+they are the ones that set the library's shape:
+
+<!-- Josh: edit or cut freely. -->
+
+- **The three-layer split** (shell / desk phone / payphone) followed from the
+  observation that the hardware is a re-gutted office phone, so a plain SIP
+  dialer is something people would want on its own. `CallPolicy` exists because
+  of that reframing.
+- **`RecordApp` is here rather than in the device.** The first attempt put the
+  two-line record layout in the phone as a "house style"; that was challenged,
+  and it didn't survive the challenge — it is the right layout for any two-line
+  panel showing records.
+- **GPIO is configurable** because the question got asked: the LCD pins were
+  hardcoded while the keypad's were already in config. Now neither is.
+
+Claims here were checked rather than asserted: the examples in the docs were
+executed, the diagrams parsed against mermaid's own grammar, and the built wheel
+installed into a clean virtualenv before any of it was called done.
+
+---
+
 ```python
 from lcdshell import Shell, Keymap
 from lcdshell.apps import MenuApp, MenuItem
@@ -18,10 +60,16 @@ from lcdshell.hal import Keypad
 from lcdshell.drivers.hd44780 import HD44780Display
 
 keymap = Keymap(select="A", back="C", up="2", down="8")
-display = HD44780Display(cols=20, rows=2)
+
+# Your wiring. See "Wiring" below -- these are GPIO.BOARD pin numbers and the
+# defaults are almost certainly not yours.
+display = HD44780Display(cols=20, rows=2,
+                         pin_rs=11, pin_e=13, pins_data=[16, 18, 15, 22])
+keypad = Keypad(rows=(29, 31, 33, 35), cols=(36, 38, 40),
+                keymap=(("1","2","3"), ("4","5","6"), ("7","8","9"), ("*","0","#")))
 
 shell = Shell(display, {"home": HomeApp(display)}, home="home",
-              launch_key="A", launch_app="menu", keypad=Keypad())
+              launch_key="A", launch_app="menu", keypad=keypad)
 shell.register("menu", MenuApp(display, keymap,
                                [MenuItem("SETTINGS", "settings")],
                                switch_to=shell.switch_to, exit_app=shell.pop))
@@ -95,6 +143,32 @@ These exist because a device on a wall has nobody to restart it:
 - `switch_to()` naming an app that isn't registered logs and does nothing,
   leaving the screen untouched.
 - The home app is never displaced by the router's own logic. It's the spine.
+
+## Wiring
+
+Every pin is yours to supply — the library ships defaults so the examples run,
+but they describe one particular build and will not match yours.
+
+```python
+HD44780Display(pin_rs=11, pin_e=13, pins_data=[16, 18, 15, 22])
+Keypad(rows=(29, 31, 33, 35), cols=(36, 38, 40))
+```
+
+Numbers are **GPIO.BOARD** (physical header position 1–40), not BCM, because
+that is what `RPi.GPIO` is initialised with here. Mixing the two schemes is the
+usual reason a first build shows nothing.
+
+Two things that aren't pins but bite anyway:
+
+- Tie the LCD's **RW to ground**. This driver only writes; a floating RW leaves
+  the panel unresponsive.
+- Set contrast (V0) with the trim pot before assuming the pins are wrong. A row
+  of solid blocks means power and contrast are fine but the panel never received
+  a valid init — look at RS/E/D4–D7. A *blank* panel usually means contrast.
+
+`Keypad` rejects a duplicate pin within rows or cols, because a repeated pin
+aliases two lines together and makes those keys indistinguishable — a miserable
+fault to chase on a bench, so it fails loudly at construction instead.
 
 ## Threading
 
