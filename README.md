@@ -25,6 +25,8 @@ In any case, in order to do all the things I needed, I built up a sort of mini-O
 In the incredibly-unlikely scenario that you're also gutting an Nortel-style office phone (or building one), hopefully the `ccphone` is of some value to you. It can be used as both a SIP dialer or an actual payphone (the most unlikely aspect of all of this).
 
 
+**To be very clear**: Everything other than this one section was LLM-generated. That's likely the state of any repo these days, but we're in early enough days that I still think it's important to make that clear (all the commits are likely labelled as such anyway). I shaped what this is quite a bit as I have certain opinions about how it should work. In particular I enjoyed yelling at Claude to get rid of the insane flicker that originally existed whenever a key was pressed.
+
 ---
 
 ## What it gives you
